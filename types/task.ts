@@ -29,6 +29,7 @@ export interface Task {
   status: TaskStatus;
   type: TaskType;
   project_id: string;
+  sprint_id: string | null;
   parent_id: string | null;
   details: Record<string, string | null>;
   project_key?: string;

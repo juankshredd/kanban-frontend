@@ -8,16 +8,21 @@ import { TASK_TYPES, TASK_TYPE_CONFIG, TASK_PARENT_TYPE, getParentCandidates } f
 interface Props {
   projectId: string;
   tasks: Task[];
+  // Sprint the new card should join; omit to leave it in the Backlog.
+  sprintId?: string;
   close: () => void;
   refresh: () => void;
 }
 
-export default function CreateTaskModal({ projectId, tasks, close, refresh }: Props) {
+export default function CreateTaskModal({ projectId, tasks, sprintId, close, refresh }: Props) {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [type, setType] = useState<TaskType>("STORY");
   const [parentId, setParentId] = useState("");
+  // Set once the card exists but still isn't in its sprint, so retrying
+  // doesn't create it twice.
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -33,18 +38,35 @@ export default function CreateTaskModal({ projectId, tasks, close, refresh }: Pr
     setSaving(true);
     setError("");
 
+    let taskId = createdId;
+
     try {
-      await api(`/projects/${projectId}/tasks`, "POST", {
-        title,
-        description,
-        type,
-        ...(parentId ? { parent_id: parentId } : {}),
-      });
+      if (!taskId) {
+        const created = await api(`/projects/${projectId}/tasks`, "POST", {
+          title,
+          description,
+          type,
+          ...(parentId ? { parent_id: parentId } : {}),
+        });
+        taskId = created.id;
+      }
+
+      // The backend ignores sprint_id on create, so it takes a second call.
+      if (sprintId) {
+        await api(`/projects/${projectId}/tasks/${taskId}`, "PATCH", { sprint_id: sprintId });
+      }
 
       refresh();
       close();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "No se pudo crear la tarea");
+      const message = err instanceof ApiError ? err.message : "";
+      if (taskId) {
+        setCreatedId(taskId);
+        setError(`La tarjeta se creó pero quedó en el Backlog. ${message}`);
+        refresh();
+      } else {
+        setError(message || "No se pudo crear la tarea");
+      }
     } finally {
       setSaving(false);
     }
@@ -59,6 +81,7 @@ export default function CreateTaskModal({ projectId, tasks, close, refresh }: Pr
           Create Task
         </h2>
 
+        <fieldset disabled={createdId !== null} className="min-w-0 disabled:opacity-50">
         <input
           placeholder="Title"
           className="bg-slate-950 border border-slate-700 text-white placeholder-slate-500 w-full mb-3 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -116,6 +139,8 @@ export default function CreateTaskModal({ projectId, tasks, close, refresh }: Pr
           </div>
         )}
 
+        </fieldset>
+
         {error && (
           <div className="bg-red-500/10 border border-red-500/30 text-red-400 text-sm rounded-lg px-3 py-2 mb-3">
             {error}
@@ -137,7 +162,7 @@ export default function CreateTaskModal({ projectId, tasks, close, refresh }: Pr
             disabled={saving}
             className="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-lg transition disabled:opacity-50"
           >
-            {saving ? "Creating..." : "Create"}
+            {saving ? "Creating..." : createdId ? "Retry" : "Create"}
           </button>
 
         </div>

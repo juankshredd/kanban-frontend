@@ -18,17 +18,22 @@ function comparePlanned(a: Sprint, b: Sprint): number {
 
 // Open sprints (active first) with their tasks, plus the unassigned Backlog.
 // Tasks keep their incoming order, which is the project's rank.
+// Unfinished tasks of a sprint that is no longer open (e.g. a DONE card that
+// was reopened later) count as Backlog, or no page would show them.
 export function groupTasksBySprint(tasks: Task[], sprints: Sprint[]) {
   const active = getActiveSprint(sprints);
   const planned = sprints.filter((s) => s.status === "PLANNED").sort(comparePlanned);
   const open = active ? [active, ...planned] : planned;
+  const openIds = new Set(open.map((s) => s.id));
 
   return {
     sections: open.map((sprint) => ({
       sprint,
       tasks: tasks.filter((t) => t.sprint_id === sprint.id),
     })),
-    backlog: tasks.filter((t) => t.sprint_id === null),
+    backlog: tasks.filter(
+      (t) => t.sprint_id === null || (t.status !== "DONE" && !openIds.has(t.sprint_id))
+    ),
   };
 }
 

@@ -10,7 +10,7 @@ import SprintFormModal from "@/components/sprints/SprintFormModal";
 import { api } from "@/lib/api";
 import { formatSprintDates, getActiveSprint, groupTasksBySprint } from "@/lib/sprints";
 import { Sprint } from "@/types/sprint";
-import { Task } from "@/types/task";
+import { Task, TaskType } from "@/types/task";
 
 type SprintAction = "start" | "complete" | "delete";
 
@@ -47,7 +47,7 @@ export default function BacklogPage() {
   // null until loaded, so a failed load can't look like an empty backlog.
   const [data, setData] = useState<{ tasks: Task[]; sprints: Sprint[] } | null>(null);
   const [error, setError] = useState("");
-  const [movingTaskId, setMovingTaskId] = useState<string | null>(null);
+  const [savingTask, setSavingTask] = useState(false);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [creatingTask, setCreatingTask] = useState(false);
   const [sprintForm, setSprintForm] = useState<{ sprint?: Sprint } | null>(null);
@@ -73,18 +73,31 @@ export default function BacklogPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
-  const handleMove = async (taskId: string, sprintId: string | null) => {
-    setMovingTaskId(taskId);
+  const saveTask = async (request: () => Promise<unknown>, fallbackError: string) => {
+    setSavingTask(true);
     setError("");
 
     try {
-      await api(`/projects/${projectId}/tasks/${taskId}`, "PATCH", { sprint_id: sprintId });
+      await request();
       await fetchData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo mover la tarjeta");
+      setError(err instanceof Error ? err.message : fallbackError);
     } finally {
-      setMovingTaskId(null);
+      setSavingTask(false);
     }
+  };
+
+  const taskEndpoint = (taskId: string) => `/projects/${projectId}/tasks/${taskId}`;
+
+  const rowProps = {
+    busy: savingTask,
+    onMove: (taskId: string, sprintId: string | null) =>
+      saveTask(() => api(taskEndpoint(taskId), "PATCH", { sprint_id: sprintId }), "No se pudo mover la tarjeta"),
+    onTypeChange: (taskId: string, type: TaskType) =>
+      saveTask(() => api(taskEndpoint(taskId), "PATCH", { type }), "No se pudo cambiar el tipo"),
+    onDelete: (taskId: string) =>
+      saveTask(() => api(taskEndpoint(taskId), "DELETE"), "No se pudo borrar la tarjeta"),
+    onOpenTask: setOpenTaskId,
   };
 
   const handleConfirm = async () => {
@@ -163,9 +176,7 @@ export default function BacklogPage() {
             goal={sprint.goal}
             tasks={sprintTasks}
             sprints={openSprints}
-            movingTaskId={movingTaskId}
-            onMove={handleMove}
-            onOpenTask={setOpenTaskId}
+            {...rowProps}
             actions={
               <>
                 <button onClick={() => setSprintForm({ sprint })} className={secondaryButton}>
@@ -199,9 +210,7 @@ export default function BacklogPage() {
           title="Unassigned cards"
           tasks={backlog}
           sprints={openSprints}
-          movingTaskId={movingTaskId}
-          onMove={handleMove}
-          onOpenTask={setOpenTaskId}
+          {...rowProps}
           actions={
             <button onClick={() => setCreatingTask(true)} className={primaryButton}>
               + New card

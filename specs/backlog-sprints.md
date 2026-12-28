@@ -25,7 +25,8 @@ A Backlog page to plan sprints (create, edit, start, complete, delete, move card
 - Start is disabled while another sprint is active; a race still surfaces the backend's `409`.
 - Completing returns unfinished cards to the Backlog; the confirmation says how many. Only planned sprints can be deleted, and their cards return to the Backlog.
 - The end date can't be before the start date (the backend doesn't check).
-- Completed sprints aren't listed on the Backlog page.
+- Completed sprints aren't listed on the Backlog page. Their unfinished cards (reopened after completion) show under "Unassigned cards", so no card disappears once another sprint starts.
+- Rows can change a card's type and delete it (TODO only), because the board, the only other place with those controls, hides cards outside the active sprint.
 
 ## Test plan
 

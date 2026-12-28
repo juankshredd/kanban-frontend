@@ -26,6 +26,19 @@ describe("groupTasksBySprint", () => {
   });
 });
 
+describe("groupTasksBySprint with reopened cards", () => {
+  it("returns an unfinished card of a completed sprint to the Backlog", () => {
+    const completed = makeSprint({ status: "COMPLETED" });
+    const active = makeSprint({ status: "ACTIVE" });
+    const reopened = makeTask({ type: "TASK", status: "TODO", sprint_id: completed.id });
+
+    const { sections, backlog } = groupTasksBySprint([reopened], [completed, active]);
+
+    expect(backlog).toEqual([reopened]);
+    expect(sections[0].tasks).toEqual([]);
+  });
+});
+
 describe("sprint dates", () => {
   it("formats full, partial and missing ranges", () => {
     const start_date = "2026-02-01T00:00:00.000Z";

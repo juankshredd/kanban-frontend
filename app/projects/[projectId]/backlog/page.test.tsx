@@ -78,7 +78,8 @@ describe("BacklogPage", () => {
 
   it("deletes a planned sprint after confirming", async () => {
     render(<BacklogPage />);
-    fireEvent.click(await screen.findByText("Delete"));
+    const next = await screen.findByRole("region", { name: "Next" });
+    fireEvent.click(within(next).getByText("Delete"));
     fireEvent.click(screen.getByText("Delete sprint"));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -117,6 +118,41 @@ describe("BacklogPage", () => {
 
     fireEvent.click(screen.getByText("Retry"));
     expect(await screen.findByText("Loose")).toBeInTheDocument();
+  });
+
+  it("changes a card's type and deletes it, offering delete only for TODO cards", async () => {
+    render(<BacklogPage />);
+    fireEvent.change(await screen.findByLabelText("Type of KAN-9"), { target: { value: "TASK" } });
+    await waitFor(() => expect(screen.getByLabelText("Delete KAN-9")).toBeEnabled());
+    fireEvent.click(screen.getByLabelText("Delete KAN-9"));
+    await waitFor(() => expect(writes()).toHaveLength(2));
+
+    expect(writes()).toEqual([
+      [`/projects/project-1/tasks/${loose.id}`, "PATCH", { type: "TASK" }],
+      [`/projects/project-1/tasks/${loose.id}`, "DELETE"],
+    ]);
+    expect(screen.queryByLabelText(`Delete ${finished.ticket_id}`)).not.toBeInTheDocument();
+  });
+
+  it("shows why a card can't be deleted and keeps it", async () => {
+    const message = "Cannot delete: task has child tasks";
+    server.rejectWrites = new ApiError(message, 409, {});
+    render(<BacklogPage />);
+    fireEvent.click(await screen.findByLabelText("Delete KAN-9"));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByText("Loose")).toBeInTheDocument();
+  });
+
+  it("lists a reopened card of a completed sprint as Backlog, ready to plan again", async () => {
+    const old = makeSprint({ status: "COMPLETED" });
+    const reopened = makeTask({ type: "TASK", title: "Reopened", ticket_id: "KAN-10", sprint_id: old.id });
+    server = { tasks: [reopened], sprints: [old, planned] };
+    render(<BacklogPage />);
+
+    const unassigned = await screen.findByRole("region", { name: "Unassigned cards" });
+    expect(within(unassigned).getByText("Reopened")).toBeInTheDocument();
+    expect(screen.getByLabelText("Sprint for KAN-10")).toHaveValue("");
   });
 
   it("opens a card's details", async () => {

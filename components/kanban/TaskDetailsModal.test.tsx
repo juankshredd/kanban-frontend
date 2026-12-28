@@ -128,7 +128,6 @@ describe("TaskDetailsModal — assignee, points and labels", () => {
 
     await waitFor(() => expect(mockedApi).toHaveBeenCalledTimes(1));
     expect(sentBody()).toEqual({
-      details: {},
       assignee_id: "user-2",
       points: 5,
       labels: ["ui", "backend"],
@@ -146,7 +145,7 @@ describe("TaskDetailsModal — assignee, points and labels", () => {
     fireEvent.click(screen.getByText("Save"));
 
     await waitFor(() => expect(mockedApi).toHaveBeenCalledTimes(1));
-    expect(sentBody()).toEqual({ details: {}, assignee_id: null, points: null, labels: [] });
+    expect(sentBody()).toEqual({ assignee_id: null, points: null, labels: [] });
   });
 
   it("rejects invalid points without calling the API", () => {
@@ -167,10 +166,49 @@ describe("TaskDetailsModal — assignee, points and labels", () => {
     );
 
     expect(screen.getByLabelText("Assignee")).toHaveDisplayValue("pat");
+    fireEvent.change(screen.getByLabelText("Points"), { target: { value: "4" } });
     fireEvent.click(screen.getByText("Save"));
 
     await waitFor(() => expect(mockedApi).toHaveBeenCalledTimes(1));
-    expect(sentBody()).toEqual({ details: {} });
+    expect(sentBody()).toEqual({ points: 4 });
+  });
+
+  it("just closes when nothing changed, since the backend rejects an empty update", () => {
+    const task = makeTask({ type: "EPIC" });
+    const close = vi.fn();
+    render(
+      <TaskDetailsModal task={task} projectId="project-1" tasks={[task]} close={close} refresh={vi.fn()} />
+    );
+
+    fireEvent.click(screen.getByText("Save"));
+
+    expect(close).toHaveBeenCalled();
+    expect(mockedApi).not.toHaveBeenCalled();
+  });
+
+  it("sends details only when edited, keeping other stored fields and dropping empty ones", async () => {
+    const details = { steps_to_reproduce: "Click", expected_behavior: "Works" };
+    const { container } = renderDetails(makeTask({ type: "BUG", details }));
+
+    fireEvent.change(screen.getByDisplayValue("Works"), { target: { value: "" } });
+    fireEvent.change(container.querySelectorAll("textarea")[2], { target: { value: "Crashes" } });
+    fireEvent.click(screen.getByText("Save"));
+
+    await waitFor(() => expect(mockedApi).toHaveBeenCalledTimes(1));
+    expect(sentBody()).toEqual({
+      details: { steps_to_reproduce: "Click", actual_behavior: "Crashes" },
+      parent_id: null,
+    });
+  });
+
+  it("does not resend details when only another field changed", async () => {
+    renderDetails(makeTask({ type: "STORY", details: { acceptance_criteria: "Old text" } }));
+
+    fireEvent.change(screen.getByLabelText("Points"), { target: { value: "3" } });
+    fireEvent.click(screen.getByText("Save"));
+
+    await waitFor(() => expect(mockedApi).toHaveBeenCalledTimes(1));
+    expect(sentBody()).toEqual({ parent_id: null, points: 3 });
   });
 
   it("shows the backend message and stays open when the save is rejected", async () => {

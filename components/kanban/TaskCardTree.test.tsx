@@ -9,11 +9,9 @@ function renderTree(node: ReturnType<typeof buildTaskTree>[number]) {
     <TaskCardTree
       node={node}
       depth={0}
-      projectId="project-1"
-      tasks={[]}
       onDelete={vi.fn()}
       onTypeChange={vi.fn()}
-      refresh={vi.fn()}
+      onOpenDetails={vi.fn()}
     />
   );
 }

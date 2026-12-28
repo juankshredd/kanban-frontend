@@ -20,6 +20,8 @@ Show and edit a task's assignee, points and labels, which the backend already st
 ## Business rules & edge cases
 
 - Only fields the user changed are sent, so saving something else neither overwrites a newer value nor fails when the current assignee has since left the project (the backend rejects non-members).
+- The same goes for the per-type `details`: sent only when edited, without empty fields, because a stored key (even blank) makes the backend reject changing the card to a type that lacks it.
+- Saving without changes just closes the modal.
 - An assignee who is no longer a member is still listed, so the select doesn't misreport the task as unassigned.
 - Points must be a whole number from 0 to 2147483647 (Postgres `integer`); anything else blocks the save.
 - Labels are trimmed and de-duplicated ignoring case. Text typed but not yet added is included on save.

@@ -1,6 +1,15 @@
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "DONE";
 export type TaskType = "EPIC" | "FEATURE" | "STORY" | "TASK" | "BUG";
 
+export interface TaskComment {
+  id: string;
+  task_id: string;
+  content: string;
+  author_id: string;
+  author_name: string;
+  created_at: string;
+}
+
 export interface Task {
   id: string;
   ticket_id: string;

@@ -9,6 +9,11 @@ vi.mock("@/lib/api", async () => {
   return { ...actual, api: vi.fn() };
 });
 
+// Fetches on mount; covered by its own test file.
+vi.mock("./TaskComments", () => ({
+  default: ({ taskId }: { taskId: string }) => <div>Comments for {taskId}</div>,
+}));
+
 vi.mock("@/context/ProjectProvider", () => ({
   useProject: () => ({
     project: {
@@ -92,6 +97,13 @@ describe("TaskDetailsModal", () => {
     renderDetails(story, [parent, story]);
 
     expect(screen.getByText(parent.ticket_id)).toBeInTheDocument();
+  });
+
+  it("shows the comments of the open task", () => {
+    const task = makeTask({ type: "TASK" });
+    renderDetails(task);
+
+    expect(screen.getByText(`Comments for ${task.id}`)).toBeInTheDocument();
   });
 
   it("changes status via the status select and refreshes", async () => {

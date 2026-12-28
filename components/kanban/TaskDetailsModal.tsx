@@ -11,6 +11,7 @@ import { useProject } from "@/context/ProjectProvider";
 import CreateRelatedTaskModal from "./CreateRelatedTaskModal";
 import ChildIssuesList from "./ChildIssuesList";
 import LabelsInput from "./LabelsInput";
+import TaskComments from "./TaskComments";
 
 interface Props {
   task: Task;
@@ -207,6 +208,8 @@ export default function TaskDetailsModal({ task, projectId, tasks, close, refres
                 quickAddRef={quickAddRef}
               />
             )}
+
+            <TaskComments taskId={task.id} projectId={projectId} />
           </div>
 
           <div className="p-6 border-t md:border-t-0 md:border-l border-slate-800 flex flex-col gap-3.5">

@@ -29,7 +29,7 @@ npm run test:watch # run the unit test suite in watch mode (vitest)
 
 ## CI and deployment
 
-`.github/workflows/ci-cd.yml` runs lint → tests → build on every push and pull request targeting `main` or `dev`. **A push to `main` (including merging a PR into it) also triggers a real production deploy to Vercel**, through a `deploy` job that only runs if that `ci` job passed. `NEXT_PUBLIC_API_URL` is inlined at build time, so changing it requires a rebuild; the CI build reads it from the GitHub Actions variable of the same name, while the deploy job gets its environment from Vercel (`vercel pull`). If the production frontend's domain changes, the backend's `CORS_ORIGIN` has to be updated by hand on Render too (see "Deployment" in `../kanban-backend/CLAUDE.md`).
+`.github/workflows/ci-cd.yml` runs lint → tests → build on every push and pull request targeting `main` or `dev`. **A push to `main` (including merging a PR into it) also triggers a real production deploy to Vercel**, through a `deploy` job that only runs if that `ci` job passed. Vercel's own Git integration is also connected to this repo and creates the preview deployments for PRs; `vercel.json` turns it off for `main` only (`git.deploymentEnabled`), because it would otherwise publish to production without waiting for CI — don't remove that setting. `NEXT_PUBLIC_API_URL` is inlined at build time, so changing it requires a rebuild; the CI build reads it from the GitHub Actions variable of the same name, while the deploy job gets its environment from Vercel (`vercel pull`). If the production frontend's domain changes, the backend's `CORS_ORIGIN` has to be updated by hand on Render too (see "Deployment" in `../kanban-backend/CLAUDE.md`).
 
 ## Testing policy
 

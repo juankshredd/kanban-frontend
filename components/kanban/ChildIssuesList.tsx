@@ -117,7 +117,12 @@ export default function ChildIssuesList({ parentTask, childTasks, projectId, ref
     setError("");
 
     try {
-      await api(`/projects/${projectId}/tasks/${draggedId}`, "PATCH", { after_task_id: afterTaskId });
+      // "siblings" makes the backend position the task among its parent's
+      // children; by default it would use the whole sprint/Backlog list.
+      await api(`/projects/${projectId}/tasks/${draggedId}`, "PATCH", {
+        after_task_id: afterTaskId,
+        reorder_scope: "siblings",
+      });
       refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo reordenar");

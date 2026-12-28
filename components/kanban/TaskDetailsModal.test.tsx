@@ -2,12 +2,23 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import TaskDetailsModal from "./TaskDetailsModal";
 import { makeTask } from "@/lib/testFixtures";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, api: vi.fn() };
 });
+
+vi.mock("@/context/ProjectProvider", () => ({
+  useProject: () => ({
+    project: {
+      members: [
+        { id: "user-1", username: "leo" },
+        { id: "user-2", username: "ana" },
+      ],
+    },
+  }),
+}));
 
 const mockedApi = vi.mocked(api);
 
@@ -96,6 +107,87 @@ describe("TaskDetailsModal", () => {
         { status: "IN_PROGRESS" }
       )
     );
+  });
+});
+
+describe("TaskDetailsModal — assignee, points and labels", () => {
+  beforeEach(() => {
+    mockedApi.mockReset();
+    mockedApi.mockResolvedValue({});
+  });
+
+  const sentBody = () => mockedApi.mock.calls[0][2];
+
+  it("saves all three, including a label typed but not confirmed (happy path)", async () => {
+    renderDetails(makeTask({ type: "EPIC", labels: ["ui"] }));
+
+    fireEvent.change(screen.getByLabelText("Assignee"), { target: { value: "user-2" } });
+    fireEvent.change(screen.getByLabelText("Points"), { target: { value: "5" } });
+    fireEvent.change(screen.getByLabelText("Labels"), { target: { value: "backend" } });
+    fireEvent.click(screen.getByText("Save"));
+
+    await waitFor(() => expect(mockedApi).toHaveBeenCalledTimes(1));
+    expect(sentBody()).toEqual({
+      details: {},
+      assignee_id: "user-2",
+      points: 5,
+      labels: ["ui", "backend"],
+    });
+  });
+
+  it("clears all three", async () => {
+    renderDetails(
+      makeTask({ type: "EPIC", assignee_id: "user-2", assignee_name: "ana", points: 3, labels: ["ui"] })
+    );
+
+    fireEvent.change(screen.getByLabelText("Assignee"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Points"), { target: { value: "" } });
+    fireEvent.click(screen.getByLabelText("Remove label ui"));
+    fireEvent.click(screen.getByText("Save"));
+
+    await waitFor(() => expect(mockedApi).toHaveBeenCalledTimes(1));
+    expect(sentBody()).toEqual({ details: {}, assignee_id: null, points: null, labels: [] });
+  });
+
+  it("rejects invalid points without calling the API", () => {
+    renderDetails(makeTask({ type: "TASK" }));
+
+    fireEvent.change(screen.getByLabelText("Points"), { target: { value: "1.5" } });
+    fireEvent.click(screen.getByText("Save"));
+
+    expect(screen.getByText(/Los puntos deben ser/)).toBeInTheDocument();
+    expect(mockedApi).not.toHaveBeenCalled();
+  });
+
+  // The backend rejects a non-member assignee_id, so resending it untouched
+  // would make every other edit on that task fail.
+  it("keeps a former member listed and does not resend untouched fields", async () => {
+    renderDetails(
+      makeTask({ type: "EPIC", assignee_id: "gone", assignee_name: "pat", points: 3, labels: ["ui"] })
+    );
+
+    expect(screen.getByLabelText("Assignee")).toHaveDisplayValue("pat");
+    fireEvent.click(screen.getByText("Save"));
+
+    await waitFor(() => expect(mockedApi).toHaveBeenCalledTimes(1));
+    expect(sentBody()).toEqual({ details: {} });
+  });
+
+  it("shows the backend message and stays open when the save is rejected", async () => {
+    const message = "assignee_id must be a member of this project";
+    mockedApi.mockReset();
+    mockedApi.mockRejectedValueOnce(new ApiError(message, 400, { message }));
+    const task = makeTask({ type: "EPIC" });
+    const close = vi.fn();
+    render(
+      <TaskDetailsModal task={task} projectId="project-1" tasks={[task]} close={close} refresh={vi.fn()} />
+    );
+
+    fireEvent.change(screen.getByLabelText("Assignee"), { target: { value: "user-2" } });
+    fireEvent.click(screen.getByText("Save"));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(close).not.toHaveBeenCalled();
   });
 });
 

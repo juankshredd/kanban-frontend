@@ -57,6 +57,8 @@ export default function TaskCard({ task, projectId, tasks, onDelete, onTypeChang
   const hasNestedContent = Array.isArray(children)
     ? children.length > 0
     : Boolean(children);
+  const hasMeta =
+    task.labels.length > 0 || task.points !== null || task.assignee_id !== null;
 
   return (
     <div
@@ -107,6 +109,29 @@ export default function TaskCard({ task, projectId, tasks, onDelete, onTypeChang
       <p className={`text-slate-400 mb-2 ${compact ? "text-xs" : "text-sm"}`}>
         {task.description}
       </p>
+
+      {hasMeta && (
+        <div className="flex flex-wrap items-center gap-1.5 mb-2 text-[11px] text-slate-300">
+          {task.labels.map((label, index) => (
+            <span
+              key={`${index}-${label}`}
+              className="max-w-full truncate bg-slate-900/60 border border-slate-600 rounded px-1.5 py-0.5"
+            >
+              {label}
+            </span>
+          ))}
+          {task.points !== null && (
+            <span className="font-semibold bg-slate-900/60 rounded-full px-2 py-0.5">
+              {task.points} pts
+            </span>
+          )}
+          {task.assignee_id !== null && (
+            <span className="ml-auto max-w-full truncate text-slate-400">
+              {task.assignee_name ?? "Assigned"}
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="flex gap-2">
         <button

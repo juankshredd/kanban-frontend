@@ -6,8 +6,11 @@ import { Task, TaskStatus } from "@/types/task";
 import { TASK_TYPE_CONFIG, TASK_PARENT_TYPE, TASK_STATUSES, getParentCandidates, getChildTypes, canGainParent } from "@/lib/taskType";
 import { TASK_DETAIL_FIELDS } from "@/lib/taskDetails";
 import { getDirectChildren } from "@/lib/taskHierarchy";
+import { addLabel, parsePoints } from "@/lib/taskFields";
+import { useProject } from "@/context/ProjectProvider";
 import CreateRelatedTaskModal from "./CreateRelatedTaskModal";
 import ChildIssuesList from "./ChildIssuesList";
+import LabelsInput from "./LabelsInput";
 
 interface Props {
   task: Task;
@@ -37,10 +40,22 @@ export default function TaskDetailsModal({ task, projectId, tasks, close, refres
     Object.fromEntries(fields.map((f) => [f.key, task.details?.[f.key] ?? ""]))
   );
   const [parentId, setParentId] = useState(task.parent_id ?? "");
+  // undefined means "not touched": the field shows the task's current value
+  // and is left out of the PATCH, so saving never overwrites a newer value
+  // nor re-validates an assignee who has since left the project.
+  const [assigneeEdit, setAssigneeEdit] = useState<string>();
+  const [pointsEdit, setPointsEdit] = useState<string>();
+  const [labelsEdit, setLabelsEdit] = useState<string[]>();
+  const [labelDraft, setLabelDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [addRelationOpen, setAddRelationOpen] = useState(false);
   const quickAddRef = useRef<HTMLInputElement>(null);
+
+  const { project } = useProject();
+  const members = project?.members ?? [];
+  const assigneeIsMember = members.some((m) => m.id === task.assignee_id);
+  const labels = labelsEdit ?? task.labels;
 
   // Resync when the underlying task's parent_id changes from outside this
   // modal — e.g. CreateRelatedTaskModal (opened from here) links a new
@@ -53,6 +68,13 @@ export default function TaskDetailsModal({ task, projectId, tasks, close, refres
   }, [task.parent_id]);
 
   const handleSave = async () => {
+    const points = pointsEdit === undefined ? task.points : parsePoints(pointsEdit);
+    if (points === undefined) {
+      setError("Los puntos deben ser un número entero mayor o igual a 0");
+      return;
+    }
+    const newLabels = addLabel(labels, labelDraft);
+
     setSaving(true);
     setError("");
 
@@ -60,6 +82,9 @@ export default function TaskDetailsModal({ task, projectId, tasks, close, refres
       await api(`/projects/${projectId}/tasks/${task.id}`, "PATCH", {
         details: values,
         ...(requiredParentType ? { parent_id: parentId || null } : {}),
+        ...(assigneeEdit !== undefined ? { assignee_id: assigneeEdit || null } : {}),
+        ...(pointsEdit !== undefined ? { points } : {}),
+        ...(newLabels !== task.labels ? { labels: newLabels } : {}),
       });
       refresh();
       close();
@@ -228,6 +253,49 @@ export default function TaskDetailsModal({ task, projectId, tasks, close, refres
                   </>
                 )}
 
+                <span className="text-xs text-slate-400">Assignee</span>
+                <select
+                  value={assigneeEdit ?? task.assignee_id ?? ""}
+                  onChange={(e) => setAssigneeEdit(e.target.value)}
+                  aria-label="Assignee"
+                  className="h-8 min-w-0 bg-slate-950 border border-slate-700 text-white text-xs rounded px-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="">Unassigned</option>
+                  {task.assignee_id && !assigneeIsMember && (
+                    <option value={task.assignee_id}>{task.assignee_name ?? "Former member"}</option>
+                  )}
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.username}
+                    </option>
+                  ))}
+                </select>
+
+                {task.user_name && (
+                  <>
+                    <span className="text-xs text-slate-400">Reporter</span>
+                    <span className="text-xs text-slate-300 truncate">{task.user_name}</span>
+                  </>
+                )}
+
+                <span className="text-xs text-slate-400">Points</span>
+                <input
+                  value={pointsEdit ?? task.points ?? ""}
+                  onChange={(e) => setPointsEdit(e.target.value)}
+                  inputMode="numeric"
+                  aria-label="Points"
+                  placeholder="None"
+                  className="h-8 min-w-0 bg-slate-950 border border-slate-700 text-white placeholder-slate-500 text-xs rounded px-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+
+                <span className="text-xs text-slate-400">Labels</span>
+                <LabelsInput
+                  labels={labels}
+                  onChange={setLabelsEdit}
+                  draft={labelDraft}
+                  onDraftChange={setLabelDraft}
+                />
+
                 <span className="text-xs text-slate-400">Type</span>
                 <span>
                   <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${typeConfig.badgeClass}`}>
@@ -254,15 +322,13 @@ export default function TaskDetailsModal({ task, projectId, tasks, close, refres
                 Cancel
               </button>
 
-              {(fields.length > 0 || requiredParentType) && (
-                <button
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-lg transition disabled:opacity-50"
-                >
-                  {saving ? "Saving..." : "Save"}
-                </button>
-              )}
+              <button
+                onClick={handleSave}
+                disabled={saving}
+                className="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-lg transition disabled:opacity-50"
+              >
+                {saving ? "Saving..." : "Save"}
+              </button>
             </div>
 
           </div>

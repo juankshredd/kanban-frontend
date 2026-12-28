@@ -12,6 +12,7 @@ import CreateRelatedTaskModal from "./CreateRelatedTaskModal";
 import ChildIssuesList from "./ChildIssuesList";
 import LabelsInput from "./LabelsInput";
 import TaskComments from "./TaskComments";
+import TaskRelations from "./TaskRelations";
 
 interface Props {
   task: Task;
@@ -208,6 +209,8 @@ export default function TaskDetailsModal({ task, projectId, tasks, close, refres
                 quickAddRef={quickAddRef}
               />
             )}
+
+            <TaskRelations taskId={task.id} projectId={projectId} tasks={tasks} />
 
             <TaskComments taskId={task.id} projectId={projectId} />
           </div>

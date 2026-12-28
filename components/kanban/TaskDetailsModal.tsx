@@ -37,9 +37,9 @@ export default function TaskDetailsModal({ task, projectId, tasks, close, refres
     ? tasks.find((t) => t.id === task.parent_id)?.ticket_id
     : undefined;
 
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(fields.map((f) => [f.key, task.details?.[f.key] ?? ""]))
-  );
+  // Only the fields the user typed in; the rest show the task's current value.
+  const [detailEdits, setDetailEdits] = useState<Record<string, string>>({});
+  const detailValue = (key: string) => detailEdits[key] ?? task.details?.[key] ?? "";
   const [parentId, setParentId] = useState(task.parent_id ?? "");
   // undefined means "not touched": the field shows the task's current value
   // and is left out of the PATCH, so saving never overwrites a newer value
@@ -75,18 +75,31 @@ export default function TaskDetailsModal({ task, projectId, tasks, close, refres
       return;
     }
     const newLabels = addLabel(labels, labelDraft);
+    // The backend replaces `details` wholesale, so an edit sends every field.
+    // Empty ones are left out: a stored key, even if blank, blocks changing
+    // the card to a type that doesn't have it.
+    const details = Object.fromEntries(
+      fields.map((f) => [f.key, detailValue(f.key)]).filter(([, value]) => value.trim())
+    );
+    const changes = {
+      ...(Object.keys(detailEdits).length > 0 ? { details } : {}),
+      ...(requiredParentType ? { parent_id: parentId || null } : {}),
+      ...(assigneeEdit !== undefined ? { assignee_id: assigneeEdit || null } : {}),
+      ...(pointsEdit !== undefined ? { points } : {}),
+      ...(newLabels !== task.labels ? { labels: newLabels } : {}),
+    };
+
+    // The backend rejects an empty update.
+    if (Object.keys(changes).length === 0) {
+      close();
+      return;
+    }
 
     setSaving(true);
     setError("");
 
     try {
-      await api(`/projects/${projectId}/tasks/${task.id}`, "PATCH", {
-        details: values,
-        ...(requiredParentType ? { parent_id: parentId || null } : {}),
-        ...(assigneeEdit !== undefined ? { assignee_id: assigneeEdit || null } : {}),
-        ...(pointsEdit !== undefined ? { points } : {}),
-        ...(newLabels !== task.labels ? { labels: newLabels } : {}),
-      });
+      await api(`/projects/${projectId}/tasks/${task.id}`, "PATCH", changes);
       refresh();
       close();
     } catch (err) {
@@ -187,9 +200,9 @@ export default function TaskDetailsModal({ task, projectId, tasks, close, refres
                       {field.label}
                     </label>
                     <textarea
-                      value={values[field.key]}
+                      value={detailValue(field.key)}
                       onChange={(e) =>
-                        setValues((prev) => ({ ...prev, [field.key]: e.target.value }))
+                        setDetailEdits((prev) => ({ ...prev, [field.key]: e.target.value }))
                       }
                       rows={3}
                       className="bg-slate-950 border border-slate-700 text-white placeholder-slate-500 w-full rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"

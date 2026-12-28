@@ -1,26 +1,23 @@
 "use client";
 
-import { useState } from "react";
 import { Task, TaskType } from "@/types/task";
 import { TASK_TYPES, TASK_TYPE_CONFIG } from "@/lib/taskType";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import TaskDetailsModal from "./TaskDetailsModal";
 
 interface Props {
   task: Task;
-  projectId: string;
-  tasks: Task[];
   onDelete: (id: string) => void;
   onTypeChange: (id: string, type: TaskType) => void;
-  refresh: () => void;
+  onOpenDetails: (id: string) => void;
   compact?: boolean;
+  // Copy that follows the pointer while dragging. It must not register with
+  // dnd-kit, where it would duplicate the real card's id.
+  overlay?: boolean;
   children?: React.ReactNode;
 }
 
-export default function TaskCard({ task, projectId, tasks, onDelete, onTypeChange, refresh, compact = false, children }: Props) {
-
-  const [detailsOpen, setDetailsOpen] = useState(false);
+export default function TaskCard({ task, onDelete, onTypeChange, onOpenDetails, compact = false, overlay = false, children }: Props) {
 
   const {
     attributes,
@@ -29,7 +26,9 @@ export default function TaskCard({ task, projectId, tasks, onDelete, onTypeChang
     transform,
     transition,
   } = useSortable({
-    id: task.id,
+    id: overlay ? `overlay-${task.id}` : task.id,
+    // `disabled: true` would leave it registered as a drop target.
+    disabled: { draggable: overlay, droppable: overlay },
   });
 
   const style = {
@@ -44,7 +43,7 @@ export default function TaskCard({ task, projectId, tasks, onDelete, onTypeChang
 
   const handleOpenDetails = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setDetailsOpen(true);
+    onOpenDetails(task.id);
   };
 
   const handleTypeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -60,7 +59,7 @@ export default function TaskCard({ task, projectId, tasks, onDelete, onTypeChang
 
   return (
     <div
-      id={task.id}
+      id={overlay ? undefined : task.id}
       ref={setNodeRef}
       style={style}
       className={`rounded-lg shadow-md mb-3 ${
@@ -130,16 +129,6 @@ export default function TaskCard({ task, projectId, tasks, onDelete, onTypeChang
         <div className="mt-3 pl-3 border-l-2 border-slate-700/70 space-y-2">
           {children}
         </div>
-      )}
-
-      {detailsOpen && (
-        <TaskDetailsModal
-          task={task}
-          projectId={projectId}
-          tasks={tasks}
-          close={() => setDetailsOpen(false)}
-          refresh={refresh}
-        />
       )}
 
     </div>

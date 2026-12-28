@@ -11,6 +11,8 @@ import {
 
 import Column from "@/components/kanban/Column";
 import TaskCard from "@/components/kanban/TaskCard";
+import TaskDetailsModal from "@/components/kanban/TaskDetailsModal";
+import { detectBoardCollision, getDropStatus } from "@/lib/boardDrop";
 import { Sprint } from "@/types/sprint";
 import { Task, TaskType } from "@/types/task";
 import { api } from "@/lib/api";
@@ -22,6 +24,9 @@ export default function BoardPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [activeSprint, setActiveSprint] = useState<Sprint | null>(null);
   const [activeTask, setActiveTask] = useState<Task | null>(null);
+  // Kept here rather than in TaskCard: a card remounts when its status moves
+  // it to another column, which would close the modal and drop unsaved edits.
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const fetchTasks = async () => {
@@ -82,11 +87,11 @@ export default function BoardPage() {
     if (!over) return;
 
     const taskId = active.id as string;
-    const newStatus = over.id as "TODO" | "IN_PROGRESS" | "DONE";
+    const newStatus = getDropStatus(over.id as string, tasks);
 
     const task = tasks.find((t) => t.id === taskId);
 
-    if (!task || task.status === newStatus) return;
+    if (!task || !newStatus || task.status === newStatus) return;
 
     // Optimistic update: update UI immediately
     setTasks((prevTasks) =>
@@ -105,6 +110,8 @@ export default function BoardPage() {
       fetchTasks();
     }
   };
+
+  const openTask = tasks.find((t) => t.id === openTaskId);
 
   // Without an active sprint the board shows the whole project.
   const visibleTasks = activeSprint ? tasks.filter((t) => t.sprint_id === activeSprint.id) : tasks;
@@ -133,6 +140,7 @@ export default function BoardPage() {
       )}
 
       <DndContext
+        collisionDetection={detectBoardCollision}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
@@ -147,6 +155,7 @@ export default function BoardPage() {
             sprintId={activeSprint?.id}
             onDelete={handleDeleteTask}
             onTypeChange={handleTypeChange}
+            onOpenDetails={setOpenTaskId}
             refreshTasks={fetchTasks}
           />
 
@@ -157,6 +166,7 @@ export default function BoardPage() {
             projectId={projectId}
             onDelete={handleDeleteTask}
             onTypeChange={handleTypeChange}
+            onOpenDetails={setOpenTaskId}
             refreshTasks={fetchTasks}
           />
 
@@ -167,6 +177,7 @@ export default function BoardPage() {
             projectId={projectId}
             onDelete={handleDeleteTask}
             onTypeChange={handleTypeChange}
+            onOpenDetails={setOpenTaskId}
             refreshTasks={fetchTasks}
           />
 
@@ -177,17 +188,27 @@ export default function BoardPage() {
             <div className="rotate-2 opacity-90">
               <TaskCard
                 task={activeTask}
-                projectId={projectId}
-                tasks={[]}
                 onDelete={() => {}}
                 onTypeChange={() => {}}
-                refresh={() => {}}
+                onOpenDetails={() => {}}
+                overlay
               />
             </div>
           ) : null}
         </DragOverlay>
 
       </DndContext>
+
+      {openTask && (
+        <TaskDetailsModal
+          key={openTask.id}
+          task={openTask}
+          projectId={projectId}
+          tasks={tasks}
+          close={() => setOpenTaskId(null)}
+          refresh={fetchTasks}
+        />
+      )}
 
     </div>
   );

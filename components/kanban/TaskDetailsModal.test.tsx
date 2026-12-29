@@ -9,7 +9,11 @@ vi.mock("@/lib/api", async () => {
   return { ...actual, api: vi.fn() };
 });
 
-// Fetches on mount; covered by its own test file.
+// These two fetch on mount; each is covered by its own test file.
+vi.mock("./TaskRelations", () => ({
+  default: ({ taskId }: { taskId: string }) => <div>Links for {taskId}</div>,
+}));
+
 vi.mock("./TaskComments", () => ({
   default: ({ taskId, draft, onDraftChange }: { taskId: string; draft: string; onDraftChange: (d: string) => void }) => (
     <div>
@@ -104,10 +108,11 @@ describe("TaskDetailsModal", () => {
     expect(screen.getByText(parent.ticket_id)).toBeInTheDocument();
   });
 
-  it("shows the comments of the open task", () => {
+  it("shows the links and comments of the open task", () => {
     const task = makeTask({ type: "TASK" });
     renderDetails(task);
 
+    expect(screen.getByText(`Links for ${task.id}`)).toBeInTheDocument();
     expect(screen.getByText(`Comments for ${task.id}`)).toBeInTheDocument();
   });
 

@@ -1,6 +1,16 @@
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "DONE";
 export type TaskType = "EPIC" | "FEATURE" | "STORY" | "TASK" | "BUG";
 
+export type RelationType = "RELATED_TO" | "BLOCKS" | "DUPLICATES" | "CLONES";
+
+export interface TaskRelation {
+  relation_id: string;
+  related_since: string;
+  // Display label seen from the requested task ("is blocked by"), not a RelationType.
+  type: string;
+  task: Task;
+}
+
 export interface TaskComment {
   id: string;
   task_id: string;

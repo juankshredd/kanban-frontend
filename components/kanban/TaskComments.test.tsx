@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import TaskComments from "./TaskComments";
 import { api, ApiError } from "@/lib/api";
@@ -26,7 +27,12 @@ const comment = (id: string, author: string, content: string) => ({
 const mine = comment("c1", "user-1", "My comment");
 const theirs = comment("c2", "user-2", "Their comment");
 
-const renderComments = () => render(<TaskComments taskId="task-1" projectId="project-1" />);
+// Holds the draft like TaskDetailsModal does.
+function Harness() {
+  const [draft, setDraft] = useState("");
+  return <TaskComments taskId="task-1" projectId="project-1" draft={draft} onDraftChange={setDraft} />;
+}
+const renderComments = () => render(<Harness />);
 
 describe("TaskComments", () => {
   beforeEach(() => {

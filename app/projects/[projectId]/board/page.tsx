@@ -13,13 +13,16 @@ import Column from "@/components/kanban/Column";
 import TaskCard from "@/components/kanban/TaskCard";
 import TaskDetailsModal from "@/components/kanban/TaskDetailsModal";
 import { detectBoardCollision, getDropStatus } from "@/lib/boardDrop";
+import { Sprint } from "@/types/sprint";
 import { Task, TaskType } from "@/types/task";
 import { api } from "@/lib/api";
+import { formatSprintDates, getActiveSprint } from "@/lib/sprints";
 
 export default function BoardPage() {
   const { projectId } = useParams<{ projectId: string }>();
 
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [activeSprint, setActiveSprint] = useState<Sprint | null>(null);
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   // Kept here rather than in TaskCard: a card remounts when its status moves
   // it to another column, which would close the modal and drop unsaved edits.
@@ -28,8 +31,12 @@ export default function BoardPage() {
 
   const fetchTasks = async () => {
     try {
-      const data = await api(`/projects/${projectId}/tasks`, "GET");
+      const [data, sprints] = await Promise.all([
+        api(`/projects/${projectId}/tasks`, "GET"),
+        api(`/projects/${projectId}/sprints`, "GET"),
+      ]);
       setTasks(data);
+      setActiveSprint(getActiveSprint(sprints));
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo cargar el tablero");
@@ -106,14 +113,25 @@ export default function BoardPage() {
 
   const openTask = tasks.find((t) => t.id === openTaskId);
 
-  const todo = tasks.filter((t) => t.status === "TODO");
-  const inProgress = tasks.filter((t) => t.status === "IN_PROGRESS");
-  const done = tasks.filter((t) => t.status === "DONE");
+  // Without an active sprint the board shows the whole project.
+  const visibleTasks = activeSprint ? tasks.filter((t) => t.sprint_id === activeSprint.id) : tasks;
+  const todo = visibleTasks.filter((t) => t.status === "TODO");
+  const inProgress = visibleTasks.filter((t) => t.status === "IN_PROGRESS");
+  const done = visibleTasks.filter((t) => t.status === "DONE");
 
   return (
     <div className="p-4 md:p-6 lg:p-10">
 
-      <h1 className="text-2xl font-bold mb-4 md:mb-8">Board</h1>
+      <div className="mb-4 md:mb-8">
+        <h1 className="text-2xl font-bold">Board</h1>
+        {activeSprint && (
+          <div className="text-sm text-slate-400 mt-1 break-words">
+            <span className="font-semibold text-slate-200">{activeSprint.name}</span>{" "}
+            <span>{formatSprintDates(activeSprint)}</span>
+            {activeSprint.goal && <p className="m-0">{activeSprint.goal}</p>}
+          </div>
+        )}
+      </div>
 
       {error && (
         <div className="bg-red-500/10 border border-red-500/30 text-red-400 text-sm rounded-lg px-3 py-2 mb-4">
@@ -134,6 +152,7 @@ export default function BoardPage() {
             tasks={todo}
             allTasks={tasks}
             projectId={projectId}
+            sprintId={activeSprint?.id}
             onDelete={handleDeleteTask}
             onTypeChange={handleTypeChange}
             onOpenDetails={setOpenTaskId}

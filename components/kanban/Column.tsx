@@ -13,13 +13,15 @@ interface Props {
   tasks: Task[];
   allTasks: Task[];
   projectId: string;
+  // Sprint that cards created from this column join.
+  sprintId?: string;
   onDelete: (id: string) => void;
   onTypeChange: (id: string, type: TaskType) => void;
   onOpenDetails: (id: string) => void;
   refreshTasks: () => void;
 }
 
-export default function Column({ title, tasks, allTasks, projectId, onDelete, onTypeChange, onOpenDetails, refreshTasks }: Props) {
+export default function Column({ title, tasks, allTasks, projectId, sprintId, onDelete, onTypeChange, onOpenDetails, refreshTasks }: Props) {
 
   const { setNodeRef } = useDroppable({
     id: title,
@@ -65,6 +67,7 @@ export default function Column({ title, tasks, allTasks, projectId, onDelete, on
         <CreateTaskModal
           projectId={projectId}
           tasks={allTasks}
+          sprintId={sprintId}
           close={() => setOpen(false)}
           refresh={refreshTasks}
         />

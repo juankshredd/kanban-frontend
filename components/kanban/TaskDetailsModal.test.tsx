@@ -173,6 +173,18 @@ describe("TaskDetailsModal — assignee, points and labels", () => {
     expect(sentBody()).toEqual({ points: 4 });
   });
 
+  it("does not resend a former member who was deselected and picked again", async () => {
+    renderDetails(makeTask({ type: "EPIC", assignee_id: "gone", assignee_name: "pat" }));
+
+    fireEvent.change(screen.getByLabelText("Assignee"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Assignee"), { target: { value: "gone" } });
+    fireEvent.change(screen.getByLabelText("Points"), { target: { value: "2" } });
+    fireEvent.click(screen.getByText("Save"));
+
+    await waitFor(() => expect(mockedApi).toHaveBeenCalledTimes(1));
+    expect(sentBody()).toEqual({ points: 2 });
+  });
+
   it("just closes when nothing changed, since the backend rejects an empty update", () => {
     const task = makeTask({ type: "EPIC" });
     const close = vi.fn();

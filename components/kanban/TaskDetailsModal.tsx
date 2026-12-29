@@ -84,7 +84,11 @@ export default function TaskDetailsModal({ task, projectId, tasks, close, refres
     const changes = {
       ...(Object.keys(detailEdits).length > 0 ? { details } : {}),
       ...(requiredParentType ? { parent_id: parentId || null } : {}),
-      ...(assigneeEdit !== undefined ? { assignee_id: assigneeEdit || null } : {}),
+      // Compared by value: re-selecting a former member must not resend them,
+      // because the backend rejects non-members and the whole save would fail.
+      ...(assigneeEdit !== undefined && (assigneeEdit || null) !== task.assignee_id
+        ? { assignee_id: assigneeEdit || null }
+        : {}),
       ...(pointsEdit !== undefined ? { points } : {}),
       ...(newLabels !== task.labels ? { labels: newLabels } : {}),
     };

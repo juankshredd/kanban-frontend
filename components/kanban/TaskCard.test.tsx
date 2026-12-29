@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
+import { DndContext, useDndContext } from "@dnd-kit/core";
 import TaskCard from "./TaskCard";
 import { makeTask } from "@/lib/testFixtures";
 
@@ -9,11 +10,9 @@ function renderCard(props: Partial<React.ComponentProps<typeof TaskCard>> = {}) 
   return render(
     <TaskCard
       task={task}
-      projectId="project-1"
-      tasks={[task]}
       onDelete={vi.fn()}
       onTypeChange={vi.fn()}
-      refresh={vi.fn()}
+      onOpenDetails={vi.fn()}
       {...props}
     />
   );
@@ -62,6 +61,34 @@ describe("TaskCard", () => {
 
     const card = container.querySelector(`#${task.id}`);
     expect(card).not.toHaveClass("border");
+  });
+
+  it("asks to open its own details", () => {
+    const task = makeTask({ type: "TASK" });
+    const onOpenDetails = vi.fn();
+    const { getByText } = renderCard({ task, onOpenDetails });
+
+    fireEvent.click(getByText("Details"));
+    expect(onOpenDetails).toHaveBeenCalledWith(task.id);
+  });
+
+  // The drag overlay used to register as a second drop target with the same
+  // id as the card being dragged.
+  it("is a drop target, unless it is the drag overlay", () => {
+    const DropTargets = () => (
+      <output>{useDndContext().droppableContainers.getEnabled().map((c) => c.id).join(",")}</output>
+    );
+    const task = makeTask({ type: "TASK" });
+    const props = { task, onDelete: vi.fn(), onTypeChange: vi.fn(), onOpenDetails: vi.fn() };
+    const { container } = render(
+      <DndContext>
+        <TaskCard {...props} />
+        <TaskCard {...props} overlay />
+        <DropTargets />
+      </DndContext>
+    );
+
+    expect(container.querySelector("output")).toHaveTextContent(new RegExp(`^${task.id}$`));
   });
 
   it("does not show a nested-content border when children is false", () => {

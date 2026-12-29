@@ -15,10 +15,11 @@ interface Props {
   projectId: string;
   onDelete: (id: string) => void;
   onTypeChange: (id: string, type: TaskType) => void;
+  onOpenDetails: (id: string) => void;
   refreshTasks: () => void;
 }
 
-export default function Column({ title, tasks, allTasks, projectId, onDelete, onTypeChange, refreshTasks }: Props) {
+export default function Column({ title, tasks, allTasks, projectId, onDelete, onTypeChange, onOpenDetails, refreshTasks }: Props) {
 
   const { setNodeRef } = useDroppable({
     id: title,
@@ -53,11 +54,9 @@ export default function Column({ title, tasks, allTasks, projectId, onDelete, on
             key={node.task.id}
             node={node}
             depth={0}
-            projectId={projectId}
-            tasks={allTasks}
             onDelete={onDelete}
             onTypeChange={onTypeChange}
-            refresh={refreshTasks}
+            onOpenDetails={onOpenDetails}
           />
         ))}
       </SortableContext>

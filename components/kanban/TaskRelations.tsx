@@ -129,7 +129,10 @@ export default function TaskRelations({ taskId, projectId, tasks }: Props) {
               <span className="text-xs text-slate-400">{type}</span>
               <span className="font-mono text-[11px] text-blue-400">{task.ticket_id}</span>
               <span className="flex-1 min-w-0 truncate text-white">{task.title}</span>
-              <span className="text-[11px] text-slate-400">{task.status}</span>
+              {/* The board's copy is newer: this list isn't reloaded when a card changes. */}
+              <span className="text-[11px] text-slate-400">
+                {tasks.find((t) => t.id === task.id)?.status ?? task.status}
+              </span>
               <button
                 onClick={() => handleRemove(relation_id)}
                 disabled={removingId === relation_id}

@@ -61,6 +61,16 @@ describe("TaskRelations", () => {
     });
   });
 
+  it("follows a linked card's status, falling back to the loaded one", async () => {
+    mockedApi.mockResolvedValue([link]);
+    const { rerender } = renderRelations([open]);
+    expect(await screen.findByText(other.status)).toBeInTheDocument();
+
+    rerender(<TaskRelations taskId="open" projectId="project-1" tasks={[open, { ...other, status: "DONE" }]} />);
+
+    expect(screen.getByText("DONE")).toBeInTheDocument();
+  });
+
   it("removes a link", async () => {
     mockedApi.mockResolvedValueOnce([link]).mockResolvedValueOnce({});
     renderRelations();

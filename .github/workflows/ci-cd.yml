@@ -40,7 +40,9 @@ jobs:
   deploy:
     name: Deploy to Vercel (production)
     needs: ci
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # On/off switch: set the repository variable PRODUCTION_DEPLOY_ENABLED to "false"
+    # to stop publishing main to production. Unset or any other value means enabled.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PRODUCTION_DEPLOY_ENABLED != 'false'
     runs-on: ubuntu-latest
     environment:
       name: production

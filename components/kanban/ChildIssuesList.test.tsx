@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import ChildIssuesList from "./ChildIssuesList";
 import { makeTask } from "@/lib/testFixtures";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
@@ -150,7 +150,52 @@ describe("ChildIssuesList", () => {
     expect(mockedApi).toHaveBeenCalledWith(
       `/projects/project-1/tasks/${a.id}`,
       "PATCH",
-      { after_task_id: b.id }
+      { after_task_id: b.id, reorder_scope: "siblings" }
+    );
+  });
+
+  // Without reorder_scope, a null after_task_id would mean "top of the whole
+  // sprint/Backlog list" instead of "first among its siblings".
+  it("scopes a drop into first position to the task's siblings (happy path)", async () => {
+    const a = makeTask({ type: "TASK", title: "First" });
+    const b = makeTask({ type: "TASK", title: "Second" });
+    const { refresh, container } = renderList([a, b]);
+
+    const rows = container.querySelectorAll("[draggable=true]");
+    fireEvent.dragStart(rows[1]);
+    fireEvent.dragOver(rows[0]);
+    fireEvent.dragEnd(rows[0]);
+
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(mockedApi).toHaveBeenCalledWith(
+      `/projects/project-1/tasks/${b.id}`,
+      "PATCH",
+      { after_task_id: null, reorder_scope: "siblings" }
+    );
+  });
+
+  // Negative: a rejected sibling reorder (e.g. the child was unlinked in
+  // another tab) must show the backend's message, and must not be retried
+  // without the scope, which would move the task within its whole sprint.
+  it("shows the backend message and does not retry unscoped when a siblings reorder is rejected", async () => {
+    const message = 'reorder_scope "siblings" requires the task to have a parent_id';
+    mockedApi.mockReset();
+    mockedApi.mockRejectedValueOnce(new ApiError(message, 400, { message }));
+    const a = makeTask({ type: "TASK", title: "First" });
+    const b = makeTask({ type: "TASK", title: "Second" });
+    const { container } = renderList([a, b]);
+
+    const rows = container.querySelectorAll("[draggable=true]");
+    fireEvent.dragStart(rows[0]);
+    fireEvent.dragOver(rows[1]);
+    fireEvent.dragEnd(rows[1]);
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(mockedApi).toHaveBeenCalledTimes(1);
+    expect(mockedApi).toHaveBeenCalledWith(
+      `/projects/project-1/tasks/${a.id}`,
+      "PATCH",
+      { after_task_id: b.id, reorder_scope: "siblings" }
     );
   });
 

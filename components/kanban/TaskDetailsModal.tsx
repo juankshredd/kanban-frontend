@@ -11,6 +11,7 @@ import { useProject } from "@/context/ProjectProvider";
 import CreateRelatedTaskModal from "./CreateRelatedTaskModal";
 import ChildIssuesList from "./ChildIssuesList";
 import LabelsInput from "./LabelsInput";
+import TaskComments from "./TaskComments";
 
 interface Props {
   task: Task;
@@ -47,6 +48,7 @@ export default function TaskDetailsModal({ task, projectId, tasks, close, refres
   const [pointsEdit, setPointsEdit] = useState<string>();
   const [labelsEdit, setLabelsEdit] = useState<string[]>();
   const [labelDraft, setLabelDraft] = useState("");
+  const [commentDraft, setCommentDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [addRelationOpen, setAddRelationOpen] = useState(false);
@@ -71,6 +73,10 @@ export default function TaskDetailsModal({ task, projectId, tasks, close, refres
     const points = pointsEdit === undefined ? task.points : parsePoints(pointsEdit);
     if (points === undefined) {
       setError("Los puntos deben ser un número entero mayor o igual a 0");
+      return;
+    }
+    if (commentDraft.trim()) {
+      setError("Tienes un comentario sin publicar. Publícalo o bórralo antes de guardar");
       return;
     }
     const newLabels = addLabel(labels, labelDraft);
@@ -224,6 +230,13 @@ export default function TaskDetailsModal({ task, projectId, tasks, close, refres
                 quickAddRef={quickAddRef}
               />
             )}
+
+            <TaskComments
+              taskId={task.id}
+              projectId={projectId}
+              draft={commentDraft}
+              onDraftChange={setCommentDraft}
+            />
           </div>
 
           <div className="p-6 border-t md:border-t-0 md:border-l border-slate-800 flex flex-col gap-3.5">

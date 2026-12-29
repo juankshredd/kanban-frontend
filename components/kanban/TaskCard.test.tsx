@@ -63,6 +63,28 @@ describe("TaskCard", () => {
     expect(card).not.toHaveClass("border");
   });
 
+  it("shows labels, points (including 0) and the assignee when set (happy path)", () => {
+    const task = makeTask({
+      type: "TASK",
+      labels: ["ui"],
+      points: 0,
+      assignee_id: "user-2",
+      assignee_name: "ana",
+    });
+    const { getByText } = renderCard({ task });
+
+    expect(getByText("ui")).toBeInTheDocument();
+    expect(getByText("0 pts")).toBeInTheDocument();
+    expect(getByText("ana")).toBeInTheDocument();
+  });
+
+  it("shows no points or assignee when they are unset", () => {
+    const { queryByText } = renderCard({ task: makeTask({ type: "TASK" }) });
+
+    expect(queryByText(/pts$/)).not.toBeInTheDocument();
+    expect(queryByText("Assigned")).not.toBeInTheDocument();
+  });
+
   it("asks to open its own details", () => {
     const task = makeTask({ type: "TASK" });
     const onOpenDetails = vi.fn();

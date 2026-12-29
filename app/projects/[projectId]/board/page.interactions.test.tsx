@@ -11,6 +11,7 @@ vi.mock("@/lib/api", async () => {
   return { ...actual, api: vi.fn() };
 });
 vi.mock("next/navigation", () => ({ useParams: () => ({ projectId: "project-1" }) }));
+vi.mock("@/context/ProjectProvider", () => ({ useProject: () => ({ project: { members: [] } }) }));
 
 // jsdom has no layout, so drops are simulated by calling the page's handler.
 const dnd = vi.hoisted(() => ({ onDragEnd: undefined as ((e: DragEndEvent) => void) | undefined }));

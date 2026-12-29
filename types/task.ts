@@ -16,6 +16,10 @@ export interface Task {
   project_name?: string;
   user_id: string;
   user_name?: string;
+  assignee_id: string | null;
+  assignee_name?: string | null;
+  points: number | null;
+  labels: string[];
   created_at: string;
   updated_at: string;
 }

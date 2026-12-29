@@ -15,7 +15,12 @@ vi.mock("./TaskRelations", () => ({
 }));
 
 vi.mock("./TaskComments", () => ({
-  default: ({ taskId }: { taskId: string }) => <div>Comments for {taskId}</div>,
+  default: ({ taskId, draft, onDraftChange }: { taskId: string; draft: string; onDraftChange: (d: string) => void }) => (
+    <div>
+      Comments for {taskId}
+      <input aria-label="New comment" value={draft} onChange={(e) => onDraftChange(e.target.value)} />
+    </div>
+  ),
 }));
 
 vi.mock("@/context/ProjectProvider", () => ({
@@ -200,6 +205,26 @@ describe("TaskDetailsModal — assignee, points and labels", () => {
 
     await waitFor(() => expect(mockedApi).toHaveBeenCalledTimes(1));
     expect(sentBody()).toEqual({ points: 2 });
+  });
+
+  it("doesn't save or close over an unsent comment, until it is cleared", () => {
+    const task = makeTask({ type: "EPIC" });
+    const close = vi.fn();
+    render(
+      <TaskDetailsModal task={task} projectId="project-1" tasks={[task]} close={close} refresh={vi.fn()} />
+    );
+    const comment = screen.getByLabelText("New comment");
+
+    fireEvent.change(comment, { target: { value: "Unsent" } });
+    fireEvent.click(screen.getByText("Save"));
+    expect(screen.getByText(/comentario sin publicar/)).toBeInTheDocument();
+    expect(comment).toHaveValue("Unsent");
+    expect(close).not.toHaveBeenCalled();
+    expect(mockedApi).not.toHaveBeenCalled();
+
+    fireEvent.change(comment, { target: { value: "  " } });
+    fireEvent.click(screen.getByText("Save"));
+    expect(close).toHaveBeenCalled();
   });
 
   it("just closes when nothing changed, since the backend rejects an empty update", () => {

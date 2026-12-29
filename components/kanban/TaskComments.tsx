@@ -9,16 +9,18 @@ import { TaskComment } from "@/types/task";
 interface Props {
   taskId: string;
   projectId: string;
+  // Held by the modal, whose Save must not close it over an unsent comment.
+  draft: string;
+  onDraftChange: (draft: string) => void;
 }
 
-export default function TaskComments({ taskId, projectId }: Props) {
+export default function TaskComments({ taskId, projectId, draft, onDraftChange }: Props) {
   const { project } = useProject();
   // Only ever mounted client-side, inside an opened modal.
   const [currentUserId] = useState(getCurrentUserId);
   // null until loaded, so a failed load can't look like "no comments".
   const [comments, setComments] = useState<TaskComment[] | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [draft, setDraft] = useState("");
   const [posting, setPosting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -59,7 +61,7 @@ export default function TaskComments({ taskId, projectId }: Props) {
     try {
       const created: TaskComment = await api(endpoint, "POST", { content });
       setComments((prev) => [...(prev ?? []), created]);
-      setDraft("");
+      onDraftChange("");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo agregar el comentario");
     } finally {
@@ -134,7 +136,7 @@ export default function TaskComments({ taskId, projectId }: Props) {
 
           <textarea
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => onDraftChange(e.target.value)}
             disabled={posting}
             rows={2}
             aria-label="New comment"
